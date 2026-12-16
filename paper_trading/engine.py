@@ -158,16 +158,18 @@ def log_trades(rows):
 # ---------------- 主流程 ----------------
 def run(data, today, force=False):
     s = load_state()
-    tdate = data.last_trade_date(today)
-    if tdate != today.isoformat() and not force:
-        print(f"{today} 不是交易日，跳过")
+    bench = data.hist("sh.000300", today.isoformat(), days=20)
+    if not bench:
+        print("取不到沪深300数据，跳过")
         return None
-    if s["last_date"] == tdate and not force:
+    tdate = bench[-1]["date"]  # 以实际有数据的最新交易日为准
+    if tdate != today.isoformat() and not force:
+        print(f"{today} 不是交易日或数据未更新，跳过")
+        return None
+    if s["last_date"] and tdate <= s["last_date"]:
         print(f"{tdate} 已运行过，跳过")
         return None
-
-    bench = data.hist("sh.000300", tdate, days=20)
-    bclose = bench[-1]["close"] if bench else None
+    bclose = bench[-1]["close"]
     if s["start_date"] is None:
         s["start_date"], s["bench_start"] = tdate, bclose
     s["bench_last"] = bclose
