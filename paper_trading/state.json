@@ -1,0 +1,75 @@
+{
+ "start_date": "2026-12-16",
+ "last_date": "2026-12-16",
+ "bench_start": 3995.2034,
+ "bench_last": 3995.2034,
+ "accounts": {
+  "steady": {
+   "cash": 2417.92,
+   "positions": {
+    "sh.600406": {
+     "name": "国电南瑞",
+     "shares": 100,
+     "cost": 25.2503,
+     "entry": "2026-12-16",
+     "peak": 25.2,
+     "last": 25.2,
+     "days": 0
+    },
+    "sh.600025": {
+     "name": "华能水电",
+     "shares": 200,
+     "cost": 11.7351,
+     "entry": "2026-12-16",
+     "peak": 11.71,
+     "last": 11.71,
+     "days": 0
+    },
+    "sz.000895": {
+     "name": "双汇发展",
+     "shares": 100,
+     "cost": 27.1003,
+     "entry": "2026-12-16",
+     "peak": 27.05,
+     "last": 27.05,
+     "days": 0
+    }
+   },
+   "history": [
+    {
+     "date": "2026-12-16",
+     "equity": 9984.92
+    }
+   ]
+  },
+  "aggressive": {
+   "cash": 1489.92,
+   "positions": {
+    "sh.688778": {
+     "name": "厦钨新能",
+     "shares": 100,
+     "cost": 41.1604,
+     "entry": "2026-12-16",
+     "peak": 41.11,
+     "last": 41.11,
+     "days": 0
+    },
+    "sh.600126": {
+     "name": "杭钢股份",
+     "shares": 700,
+     "cost": 6.2772,
+     "entry": "2026-12-16",
+     "peak": 6.27,
+     "last": 6.27,
+     "days": 0
+    }
+   },
+   "history": [
+    {
+     "date": "2026-12-16",
+     "equity": 9989.92
+    }
+   ]
+  }
+ }
+}
