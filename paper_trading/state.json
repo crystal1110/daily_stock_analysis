@@ -1,0 +1,28 @@
+{
+ "start_date": "2026-12-17",
+ "last_date": "2026-12-17",
+ "bench_start": 3995.2034,
+ "bench_last": 3995.2034,
+ "accounts": {
+  "steady": {
+   "cash": 10000.0,
+   "positions": {},
+   "history": [
+    {
+     "date": "2026-12-17",
+     "equity": 10000.0
+    }
+   ]
+  },
+  "aggressive": {
+   "cash": 10000.0,
+   "positions": {},
+   "history": [
+    {
+     "date": "2026-12-17",
+     "equity": 10000.0
+    }
+   ]
+  }
+ }
+}
