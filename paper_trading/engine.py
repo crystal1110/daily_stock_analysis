@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "state.json")
 TRADES = os.path.join(HERE, "trades.csv")
 INIT_CASH = 10000.0
+EXCLUDE_PREFIX = ("sh.688", "sh.689")  # 科创板需50万资产，不买
 
 # ---------------- 费用 ----------------
 def fee(amount, side):
@@ -214,7 +215,7 @@ def run(data, today, force=False):
         if free > 0:
             cands = []
             for code, name in uni:
-                if code in acct["positions"]:
+                if code in acct["positions"] or code.startswith(EXCLUDE_PREFIX):
                     continue
                 d = get(code)
                 if d is None:
