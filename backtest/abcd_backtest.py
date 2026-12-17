@@ -58,22 +58,22 @@ def fetch_all(codes, end):
     bs.logout()
     return out
 
+MAIN = ("sh.600", "sh.601", "sh.603", "sh.605", "sz.000", "sz.001", "sz.002", "sz.003")
+
 def stock_list():
+    """用多个交易日的全市场列表取并集（含期间退市的股票）"""
     import baostock as bs
     bs.login()
-    rs = bs.query_stock_basic()
-    codes = []
-    while rs.error_code == "0" and rs.next():
-        r = rs.get_row_data()  # code, code_name, ipoDate, outDate, type, status
-        c = r[0]
-        if r[4] != "1":
-            continue
-        if c.startswith("sh.60") or c.startswith("sz.000") or c.startswith("sz.001") or c.startswith("sz.002") or c.startswith("sz.003"):
-            if r[3] and r[3] < TEST_START:
-                continue
-            codes.append((c, r[1]))
+    codes = {}
+    for day in ("2023-01-03", "2024-01-02", "2025-01-02", "2026-01-05", "2026-12-15"):
+        rs = bs.query_all_stock(day=day)
+        while rs.error_code == "0" and rs.next():
+            r = rs.get_row_data()  # code, tradeStatus, code_name
+            if r[0].startswith(MAIN):
+                codes[r[0]] = r[2]
+        print("list", day, len(codes), flush=True)
     bs.logout()
-    return sorted(codes)
+    return sorted(codes.items())
 
 # ---------------- 形态识别 ----------------
 def bottom_ok(rows, i, pct):
@@ -102,47 +102,29 @@ def find_signals(code, name, rows, bottom_pct):
         d = c + 1
         if rows[d]["date"] < TEST_START:
             continue
-        # 模式Ⅲ：c-1 为一根阴线，c-2 往前为连板(>=2)
-        b = c - 1
-        if rows[b]["close"] < rows[b]["open"] and not ups[b]:
-            L = run_len_up(rows, b - 1)
-            if L >= 2:
-                a0 = b - L
-                if a0 - 1 >= 0 and bottom_ok(rows, a0 - 1, bottom_pct):
-                    sigs.append(("Ⅲ金健", d, a0, c))
-                    continue
-        # 模式Ⅳ：b 为 2-5 天无涨停调整，之前恰好两板
-        hit = False
-        for blen in range(2, 6):
-            bend = c - 1
-            bstart = c - blen
-            if bstart - 1 < 1:
-                break
-            if any(ups[k] for k in range(bstart, bend + 1)):
-                break
-            if ups[bstart - 1]:
-                L = run_len_up(rows, bstart - 1)
-                if L == 2:
-                    a0 = bstart - 2
-                    if a0 - 1 >= 0 and bottom_ok(rows, a0 - 1, bottom_pct) and \
-                            min(rows[k]["close"] for k in range(bstart, bend + 1)) >= rows[a0 - 1]["close"]:
-                        sigs.append(("Ⅳ昂利康", d, a0, c))
-                        hit = True
-                break
-        if hit:
-            continue
-        # 模式Ⅱ：b 为 25-70 天无涨停调整，期间不创新高，之前有一个底部涨停 a
+        # 往前找 b 段：c 之前连续没有涨停的天数
         k = c - 1
-        while k >= 0 and not ups[k] and c - k <= 70:
+        while k >= 0 and not ups[k] and c - k <= 71:
             k -= 1
         blen = c - 1 - k
-        if k >= 1 and ups[k] and 25 <= blen <= 70:
-            L = run_len_up(rows, k)
-            a0 = k - L + 1
-            apeak = rows[k]["close"]
-            if a0 - 1 >= 0 and bottom_ok(rows, a0 - 1, bottom_pct) and \
-                    max(rows[j]["close"] for j in range(k + 1, c)) <= apeak and L <= 3:
-                sigs.append(("Ⅱ哈药", d, a0, c))
+        if k < 1 or not ups[k]:
+            continue
+        L = run_len_up(rows, k)       # a 段连板数
+        a0 = k - L + 1
+        if a0 - 1 < 0 or not bottom_ok(rows, a0 - 1, bottom_pct):
+            continue
+        bmin = min(rows[j]["close"] for j in range(k + 1, c))
+        bmax = max(rows[j]["close"] for j in range(k + 1, c))
+        base = rows[a0 - 1]["close"]
+        # 模式Ⅲ：a 连板>=2，b 一根阴线
+        if L >= 2 and blen == 1 and rows[c - 1]["close"] < rows[c - 1]["open"]:
+            sigs.append(("Ⅲ金健", d, a0, c))
+        # 模式Ⅳ：a 连板>=2，b 1-5 根调整K线（不跌破a启动价）
+        elif L >= 2 and 1 <= blen <= 5 and bmin >= base:
+            sigs.append(("Ⅳ昂利康", d, a0, c))
+        # 模式Ⅱ：a 为1-3个涨停，b 调整约2个月(25-70天)，期间不明显超过a高点
+        elif L <= 3 and 25 <= blen <= 70 and bmax <= rows[k]["close"] * 1.05:
+            sigs.append(("Ⅱ哈药", d, a0, c))
     return sigs
 
 # ---------------- 交易模拟 ----------------
@@ -176,6 +158,8 @@ def scan(shard, nshard, end, outdir):
     mine = codes[shard::nshard]
     print("stocks", len(codes), "mine", len(mine), flush=True)
     data = fetch_all(mine, end)
+    print("with data", sum(1 for _, (n, r) in data.items() if len(r) >= 60),
+          "limit-ups", sum(sum(1 for x in r if is_up(x)) for _, (n, r) in data.items()), flush=True)
     os.makedirs(outdir, exist_ok=True)
     trades, skips = [], []
     for bp in (0.30, 0.50):
