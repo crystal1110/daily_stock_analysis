@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coly 虚拟炒股平台</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2129;--sub:#86909c;--line:#e5e6eb;--up:#e5484d;--down:#1f9d55;--acc:#3a6ff7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+header{background:#1d2129;color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:20px}header p{margin:4px 0 0;color:#c9cdd4;font-size:12px}
+nav{display:flex;gap:6px;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;overflow-x:auto}
+nav button{border:0;background:#f2f3f5;padding:7px 14px;border-radius:16px;font-size:14px;white-space:nowrap;cursor:pointer}
+nav button.on{background:var(--acc);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:12px}
+.sec{display:none}.sec.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.card h2{margin:0 0 8px;font-size:16px}.card h3{margin:12px 0 6px;font-size:14px}
+.big{font-size:28px;font-weight:700}.sub{color:var(--sub);font-size:12px}
+.up{color:var(--up)}.down{color:var(--down)}
+.kv{display:flex;justify-content:space-between;border-top:1px dashed var(--line);padding:6px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--sub);font-weight:500;background:#fafafa}
+.tw{overflow-x:auto}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#f2f3f5}
+.tag.buy{background:#ffeceb;color:var(--up)}.tag.sell{background:#e8f7ee;color:var(--down)}
+.note{background:#fff7e8;border-radius:8px;padding:10px;font-size:13px;color:#86531b}
+canvas{max-height:260px}
+select{padding:5px;border-radius:6px;border:1px solid var(--line)}
+.empty{color:var(--sub);padding:20px;text-align:center}
+</style>
+</head>
+<body>
+<header><h1>📊 Coly 虚拟炒股平台</h1><p id="hdr">加载中…</p></header>
+<nav>
+ <button data-s="acc" class="on">💼 虚拟账户</button>
+ <button data-s="trd">📒 交易记录</button>
+ <button data-s="bt">🧪 abcd回测</button>
+ <button data-s="rule">📖 规则说明</button>
+</nav>
+<main>
+<section id="acc" class="sec on">
+ <div class="grid" id="cards"></div>
+ <div class="card"><h2>资产走势</h2><canvas id="eqChart"></canvas></div>
+ <div id="pos"></div>
+</section>
+
+<section id="trd" class="sec">
+ <div class="card"><h2>全部交易</h2>
+  <div class="sub" style="margin-bottom:8px">账户：<select id="trdF"><option value="">全部</option><option>稳健账户</option><option>激进账户</option></select></div>
+  <div class="tw" id="trdT"></div></div>
+</section>
+
+<section id="bt" class="sec">
+ <div class="note">用2023年1月至今沪深主板全部股票，按你老公笔记里的Ⅱ哈药、Ⅲ金健、Ⅳ昂利康三种模式做的历史模拟。规则：d日开盘买（高开超过4%不买），之后某天开盘没涨停就卖，已扣手续费。<b>历史结果不代表未来。</b></div>
+ <div class="card" style="margin-top:12px"><h2>结果总览</h2>
+  <div class="sub" style="margin-bottom:8px">底部标准：<select id="btB"><option value="0.3">离2年最低点≤30%</option><option value="0.5">离2年最低点≤50%</option></select></div>
+  <div class="tw" id="btT"></div></div>
+ <div class="card"><h2>按阶段看平均每笔收益</h2><canvas id="btChart"></canvas></div>
+ <div class="card"><h2>回测里的每一笔</h2>
+  <div class="sub" style="margin-bottom:8px">模式：<select id="btM"><option value="">全部</option><option>Ⅱ哈药</option><option>Ⅲ金健</option><option>Ⅳ昂利康</option></select>
+  &nbsp;搜索：<input id="btQ" placeholder="股票名" style="padding:5px;border:1px solid var(--line);border-radius:6px;width:100px"></div>
+  <div class="tw" id="btL"></div></div>
+</section>
+
+<section id="rule" class="sec">
+ <div class="card"><h2>🛡️ 稳健账户（1万元）</h2>
+  <p>沪深300里，站上20日、60日均线且60日线向上、近20日涨2%~15%、波动小的股票。最多3只。</p>
+  <p>卖出：亏8%止损；跌破60日线；从最高点回落12%止盈。</p></div>
+ <div class="card"><h2>⚡ 激进账户（1万元）</h2>
+  <p>中证500里，当天涨3%~9%、成交量放大1.8倍以上、均线多头排列的强势股。最多2只。</p>
+  <p>卖出：亏5%止损；赚15%止盈；跌破10日线；拿10天涨不到3%就换。</p></div>
+ <div class="card"><h2>⚙️ 通用规则</h2>
+  <p>每个交易日收盘后自动运行，按收盘价成交；100股一手；T+1；涨停买不进、跌停卖不出；计手续费和印花税；不买科创板。</p>
+  <p class="sub">这是模拟盘，不是真钱，也不构成投资建议。</p></div>
+</section>
+</main>
+
+<script>
+const BASE = location.pathname.includes('/platform') ? '../' : './';
+const fmt = (x, d=2) => (x==null||isNaN(x)) ? '-' : Number(x).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pc = x => (x==null||isNaN(x)) ? '-' : (x>=0?'+':'') + (x*100).toFixed(2) + '%';
+const cls = x => x>0?'up':(x<0?'down':'');
+function el(tag, attrs={}, ...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==='class')e.className=v;else e.setAttribute(k,v)}for(const c of kids){if(c==null)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+function table(head, rows){const t=el('table');t.append(el('tr',{},...head.map(h=>el('th',{},h))));for(const r of rows){const tr=el('tr');for(const c of r){tr.append(c&&c.nodeType&&c.tagName==='TD'?c:el('td',{},c))}t.append(tr)}return t}
+function td(text, c){return el('td',{class:c||''},text)}
+function parseCSV(t){t=t.replace(/^\uFEFF/,'');const L=t.trim().split(/\r?\n/);if(L.length<1)return[];const split=s=>{const o=[];let cur='',q=false;for(let i=0;i<s.length;i++){const ch=s[i];if(q){if(ch=='"'&&s[i+1]=='"'){cur+='"';i++}else if(ch=='"')q=false;else cur+=ch}else if(ch=='"')q=true;else if(ch==','){o.push(cur);cur=''}else cur+=ch}o.push(cur);return o};const h=split(L[0]);return L.slice(1).filter(x=>x).map(l=>{const v=split(l);const o={};h.forEach((k,i)=>o[k]=v[i]);return o})}
+async function get(p, type='json'){try{const r=await fetch(BASE+p+'?t='+Date.now());if(!r.ok)return null;return type==='json'?await r.json():await r.text()}catch(e){return null}}
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id===b.dataset.s))});
+
+const NAMES={steady:'🛡️ 稳健账户',aggressive:'⚡ 激进账户'};
+let trades=[];
+(async()=>{
+ const s=await get('paper_trading/state.json');
+ const tcsv=await get('paper_trading/trades.csv','text');
+ trades=tcsv?parseCSV(tcsv):[];
+ if(!s){document.getElementById('hdr').textContent='还没有账户数据';document.getElementById('cards').append(el('div',{class:'card empty'},'等第一次运行完成后就会显示'));}
+ else{
+  const bret=s.bench_start&&s.bench_last? s.bench_last/s.bench_start-1:0;
+  document.getElementById('hdr').textContent=`开始：${s.start_date} ｜ 最近更新：${s.last_date} ｜ 同期沪深300：${pc(bret)}`;
+  const cards=document.getElementById('cards'), pos=document.getElementById('pos');
+  const ds=[];const colors={steady:'#3a6ff7',aggressive:'#f77234'};
+  for(const k of ['steady','aggressive']){
+   const a=s.accounts[k];if(!a)continue;
+   const hist=a.history||[];const eq=hist.length?hist[hist.length-1].equity:a.cash;const r=eq/10000-1;
+   const mv=Object.values(a.positions).reduce((x,p)=>x+p.shares*(p.last??p.cost),0);
+   cards.append(el('div',{class:'card'},el('h2',{},NAMES[k]),el('div',{class:'big '+cls(r)},fmt(eq)),el('div',{class:cls(r)},'收益 '+pc(r)+'　｜　跑赢沪深300 '+pc(r-bret)),
+     el('div',{class:'kv'},el('span',{},'持仓市值'),el('span',{},fmt(mv))),el('div',{class:'kv'},el('span',{},'现金'),el('span',{},fmt(a.cash))),
+     el('div',{class:'kv'},el('span',{},'持股数'),el('span',{},Object.keys(a.positions).length+' 只'))));
+   const rows=Object.entries(a.positions).map(([c,p])=>{const last=p.last??p.cost;const pr=last/p.cost-1;return[p.name,c.slice(3),p.shares,fmt(p.cost),fmt(last),td(pc(pr),cls(pr)),td(fmt((last-p.cost)*p.shares),cls(pr)),p.entry,p.days+'天']});
+   pos.append(el('div',{class:'card'},el('h2',{},NAMES[k]+' · 当前持仓'),rows.length?el('div',{class:'tw'},table(['名称','代码','股数','成本','现价','盈亏%','盈亏额','买入日','持有'],rows)):el('div',{class:'empty'},'空仓')));
+   ds.push({label:NAMES[k],data:hist.map(h=>({x:h.date,y:h.equity})),borderColor:colors[k],backgroundColor:colors[k],tension:.25,pointRadius:hist.length>30?0:3});
+  }
+  ds.push({label:'起始1万',data:(s.accounts.steady.history||[]).map(h=>({x:h.date,y:10000})),borderColor:'#c9cdd4',borderDash:[5,5],pointRadius:0});
+  new Chart(document.getElementById('eqChart'),{type:'line',data:{datasets:ds},options:{parsing:true,interaction:{mode:'index',intersect:false},scales:{x:{type:'category',labels:(s.accounts.steady.history||[]).map(h=>h.date)}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+'：'+fmt(c.parsed.y)}}}}});
+ }
+ renderTrades();
+ document.getElementById('trdF').onchange=renderTrades;
+ loadBT();
+})();
+
+function renderTrades(){
+ const f=document.getElementById('trdF').value;const box=document.getElementById('trdT');box.innerHTML='';
+ const rows=trades.filter(t=>!f||t['账户']===f).reverse().map(t=>{const pnl=parseFloat(t['盈亏']);
+  const op=el('td',{},el('span',{class:'tag '+(t['操作']==='买入'?'buy':'sell')},t['操作']));
+  return[t['日期'],t['账户'],op,t['名称'],(t['代码']||'').slice(3),t['股数'],t['价格'],t['盈亏']?td(fmt(pnl),cls(pnl)):'',t['理由']]});
+ box.append(rows.length?table(['日期','账户','操作','名称','代码','股数','价格','盈亏','理由'],rows):el('div',{class:'empty'},'还没有交易'));
+}
+
+let BT=null, BTT=[];
+async function loadBT(){
+ BT=await get('backtest/result/summary.json');
+ const csv=await get('backtest/result/trades.csv','text');BTT=csv?parseCSV(csv):[];
+ if(!BT){document.getElementById('btT').append(el('div',{class:'empty'},'回测还在运行，完成后这里会自动显示'));return}
+ renderBT();['btB','btM','btQ'].forEach(i=>document.getElementById(i).oninput=renderBT);
+}
+let btChart=null;
+function renderBT(){
+ const b=document.getElementById('btB').value;const box=document.getElementById('btT');box.innerHTML='';
+ const modes=['Ⅱ哈药','Ⅲ金健','Ⅳ昂利康','全部'];const regs=[...new Set(Object.keys(BT).map(k=>k.split('|')[2]))];
+ const rows=[];for(const m of modes)for(const r of regs){const s=BT[`${b}|${m}|${r}`]||BT[`${parseFloat(b)}|${m}|${r}`];if(!s)continue;
+  rows.push([m,r,s.n,s.n?Math.round(s.win*100)+'%':'-',s.n?td(pc(s.avg),cls(s.avg)):'-',s.n?td(pc(s.med),cls(s.med)):'-',s.n?td(pc(s.max),'up'):'-',s.n?td(pc(s.min),'down'):'-'])}
+ box.append(table(['模式','阶段','次数','胜率','平均每笔','中位数','最好','最差'],rows));
+ const dsets=modes.slice(0,3).map((m,i)=>({label:m,data:regs.map(r=>{const s=BT[`${b}|${m}|${r}`]||BT[`${parseFloat(b)}|${m}|${r}`];return s&&s.n?+(s.avg*100).toFixed(2):0}),backgroundColor:['#3a6ff7','#f77234','#14c9c9'][i]}));
+ if(btChart)btChart.destroy();
+ btChart=new Chart(document.getElementById('btChart'),{type:'bar',data:{labels:regs.map(r=>r.replace(/^[①②③]/,'')),datasets:dsets},options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+'：'+c.parsed.y+'%'}}},scales:{y:{ticks:{callback:v=>v+'%'}}}}});
+ const m=document.getElementById('btM').value, q=document.getElementById('btQ').value.trim();
+ const list=BTT.filter(t=>String(t['底部标准'])===String(parseFloat(b))&&(!m||t['模式']===m)&&(!q||(t['名称']||'').includes(q))).slice(-100).reverse();
+ const lb=document.getElementById('btL');lb.innerHTML='';
+ lb.append(list.length?table(['名称','模式','a日','c日','买入日','卖出日','持有','收益','阶段'],list.map(t=>{const r=parseFloat(t['收益'])/100;return[t['名称'],t['模式'],t['a日'],t['c日'],t['买入日'],t['卖出日'],t['持有天']+'天',td(t['收益'],cls(r)),t['阶段']]})):el('div',{class:'empty'},'没有符合的记录'));
+ if(list.length>=100)lb.prepend(el('div',{class:'sub'},'只显示最近100笔，可用上面的搜索找某只股票'));
+}
+</script>
+</body>
+</html>
