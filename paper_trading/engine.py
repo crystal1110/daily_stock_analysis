@@ -163,10 +163,7 @@ def run(data, today, force=False):
     if not bench:
         print("取不到沪深300数据，跳过")
         return None
-    tdate = bench[-1]["date"]  # 以实际有数据的最新交易日为准
-    if tdate != today.isoformat() and not force:
-        print(f"{today} 不是交易日或数据未更新，跳过")
-        return None
+    tdate = bench[-1]["date"]  # 以实际有数据的最新交易日为准（漏跑时自动补上最近一天）
     if s["last_date"] and tdate <= s["last_date"]:
         print(f"{tdate} 已运行过，跳过")
         return None
